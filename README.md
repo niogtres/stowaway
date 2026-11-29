@@ -56,7 +56,7 @@ Requirements: Windows 10/11, .NET SDK 10.0.1xx, Node.js 24, and Docker Desktop f
 
 ```powershell
 dotnet tool restore
-./build.ps1                                                # web UI -> tests -> self-contained publish -> artifacts/*.msi (version of the latest tag)
+./build.ps1                                                # web UI -> tests -> self-contained publish -> artifacts/*.msi (internal build: latest release's X.Y, next last digit)
 ./build.ps1 -Version 1.2.3 -SignThumbprint <thumbprint>    # a specific version, Authenticode-signing the exe and the MSI
 ```
 

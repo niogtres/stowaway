@@ -1,8 +1,8 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds Stowaway end to end: web UI -> tests -> self-contained service -> MSI.
 .EXAMPLE
-  ./build.ps1                      # the latest release's version (newest vX.Y.Z tag), runs tests
+  ./build.ps1                      # the next internal build: latest release 0.12.0 -> 0.12.1, 0.12.2, ...; runs tests
   ./build.ps1 -Version 0.2.0       # a specific version
   ./build.ps1 -SkipTests
   ./build.ps1 -Version 0.2.0 -SignThumbprint 0123ABCD...   # sign with a certificate from your store (e.g. on a token)
@@ -23,12 +23,17 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
-# Without -Version, build as the latest release (newest vX.Y.Z tag). The installer allows same-version upgrades,
-# so a local build installs over that release, and the next release installs over the local build.
+# Without -Version, this is an internal build: the latest release (newest vX.Y.Z tag) with the last digit one past
+# both the tag and the MSIs already in artifacts (0.12.0 -> 0.12.1, 0.12.2, ...). Releases on GitHub are always the
+# next X.Y.0 (release.yml passes the tag), so they install over any internal build.
 if (-not $Version) {
     $tag = git -C $root tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | Select-Object -First 1
-    $Version = if ($tag) { $tag.Substring(1) } else { '0.1.0' }
-    Write-Host "Version $Version (latest tag; pass -Version to choose)" -ForegroundColor Cyan
+    $release = [version]$(if ($tag) { $tag.Substring(1) } else { '0.1.0' })
+    $patch = $release.Build
+    Get-ChildItem (Join-Path $root 'artifacts') -Filter "Stowaway-$($release.Major).$($release.Minor).*-x64.msi" -ErrorAction SilentlyContinue |
+        ForEach-Object { if ($_.Name -match '^Stowaway-\d+\.\d+\.(\d+)-x64\.msi$') { $patch = [Math]::Max($patch, [int]$Matches[1]) } }
+    $Version = "$($release.Major).$($release.Minor).$($patch + 1)"
+    Write-Host "Version $Version (internal build after release $release; pass -Version to choose)" -ForegroundColor Cyan
 }
 $publishDir = Join-Path $root 'artifacts\publish'
 $outDir = Join-Path $root 'artifacts'
