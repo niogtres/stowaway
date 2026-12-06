@@ -57,7 +57,7 @@ public sealed class DrillService(
                 try
                 {
                     var summary = await repository.RestoreAsync(destination, request.SnapshotId, source.SnapshotPath, new RunnerMount("volume", volume, "/restore", false),
-                        include: null, deleteExtra: false, _ => { }, log, ct, verify: true);
+                        include: null, deleteExtra: false, _ => { }, log, ct, verify: true, file: source.IsFile);
                     files += summary.FilesRestored;
                     bytes += summary.BytesRestored;
                     log(string.Create(CultureInfo.InvariantCulture, $"Restored and verified {source.DisplaySource}: {summary.FilesRestored:N0} files, {summary.BytesRestored:N0} bytes"));

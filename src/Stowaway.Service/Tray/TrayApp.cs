@@ -58,9 +58,12 @@ public static class TrayApp
         private readonly string _baseUrl;
         private readonly System.Windows.Forms.NotifyIcon _icon;
         private readonly System.Windows.Forms.ToolStripMenuItem _status;
+        private readonly System.Windows.Forms.ToolStripMenuItem _update;
+        private readonly System.Windows.Forms.ToolStripSeparator _updateSeparator;
         private readonly System.Windows.Forms.Timer _timer;
         private readonly HttpClient _http;
         private int _lastFailing = -1;
+        private string? _announcedUpdate;
 
         public TrayContext(int port)
         {
@@ -72,9 +75,13 @@ public static class TrayApp
             {
                 Font = new System.Drawing.Font(System.Windows.Forms.Control.DefaultFont, System.Drawing.FontStyle.Bold),
             };
+            _update = new System.Windows.Forms.ToolStripMenuItem("Update available", null, (_, _) => Open("/about?update=1")) { Visible = false };
+            _updateSeparator = new System.Windows.Forms.ToolStripSeparator { Visible = false };
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.AddRange([
                 _status,
+                _updateSeparator,
+                _update,
                 new System.Windows.Forms.ToolStripSeparator(),
                 open,
                 new System.Windows.Forms.ToolStripMenuItem("Activity", null, (_, _) => Open("/activity")),
@@ -91,6 +98,13 @@ public static class TrayApp
                 Visible = true,
             };
             _icon.DoubleClick += (_, _) => Open("/");
+            _icon.BalloonTipClicked += (_, _) =>
+            {
+                if (_announcedUpdate is not null && _update.Visible)
+                {
+                    Open("/about?update=1");
+                }
+            };
 
             // Close when Windows (or an installer via Restart Manager) ends the session for this app.
             Microsoft.Win32.SystemEvents.SessionEnded += (_, _) => ExitThread();
@@ -131,6 +145,7 @@ public static class TrayApp
                 }
 
                 _lastFailing = failing;
+                await PollUpdateAsync();
             }
             catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
             {
@@ -139,6 +154,34 @@ public static class TrayApp
             catch (Exception)
             {
                 SetStatus("The Stowaway service isn't reachable");
+            }
+        }
+
+        /// <summary>A newer release, if the owner wants to hear about them: a menu item, and a notification once per version.</summary>
+        private async Task PollUpdateAsync()
+        {
+            try
+            {
+                var updates = await _http.GetFromJsonAsync<JsonElement>($"{_baseUrl}/api/updates");
+                var version = updates.GetProperty("suggest").GetBoolean() && updates.GetProperty("available") is { ValueKind: JsonValueKind.Object } available
+                    ? available.GetProperty("version").GetString()
+                    : null;
+                _update.Visible = _updateSeparator.Visible = version is not null;
+                if (version is null)
+                {
+                    return;
+                }
+
+                _update.Text = $"Update available: Stowaway {version}";
+                if (_announcedUpdate != version)
+                {
+                    _announcedUpdate = version;
+                    _icon.ShowBalloonTip(10_000, "Update available", $"Stowaway {version} is available. Click to see what's new.", System.Windows.Forms.ToolTipIcon.Info);
+                }
+            }
+            catch (Exception)
+            {
+                // An older service without update checks, or a moment of trouble: try again at the next poll.
             }
         }
 

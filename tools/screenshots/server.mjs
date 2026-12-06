@@ -4,7 +4,8 @@
 //
 //   node tools/screenshots/server.mjs [port]     (then open http://localhost:5199)
 //
-// GET /__scenario/windows switches to the Windows-engine data (a Business Central container); /__scenario/linux back.
+// GET /__scenario/windows switches to the Windows-engine data (a Business Central container), /__scenario/update offers a
+// newer release; /__scenario/linux back.
 
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -33,6 +34,7 @@ async function body(req) {
 
 const routes = [
   ['GET', /^\/api\/system$/, () => f.system(scenario)],
+  ['GET', /^\/api\/updates$/, () => f.updates(scenario)],
   ['GET', /^\/api\/inventory$/, () => f.inventory(scenario)],
   ['GET', /^\/api\/destinations$/, () => f.destinations()],
   ['GET', /^\/api\/destination-types$/, () => f.destinationTypes],

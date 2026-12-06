@@ -9,6 +9,7 @@ using Stowaway.Service.Api;
 using Stowaway.Service.Hosting;
 using Stowaway.Service.Notifications;
 using Stowaway.Service.Realtime;
+using Stowaway.Service.Updates;
 using System.Net;
 using System.Threading.RateLimiting;
 using Stowaway.Service.Access;
@@ -170,6 +171,10 @@ builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(o =
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddHostedService<EventsBroadcaster>();
+// Update check: on its own only for the installed service (never in development or tests), and only while wanted.
+builder.Services.AddSingleton(sp => new UpdateService(paths, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<UpdateService>>(), isService,
+    settingsKey: isService ? UpdateService.SettingsKey : null)); // the installed service shares the setting with setup
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateService>());
 
 var app = builder.Build();
 
@@ -183,7 +188,7 @@ app.UseAuthorization();
 app.UseAuditAndFreshCode();
 app.UseRateLimiter();
 
-app.MapGroup("/api").MapSystemEndpoints().MapAccessEndpoints().MapDatabaseEndpoints().MapInventoryEndpoints().MapBackupEndpoints().MapPlanEndpoints().MapRestoreEndpoints();
+app.MapGroup("/api").MapSystemEndpoints().MapAccessEndpoints().MapDatabaseEndpoints().MapInventoryEndpoints().MapBackupEndpoints().MapPlanEndpoints().MapRestoreEndpoints().MapUpdateEndpoints();
 app.MapHub<EventsHub>(EventsHub.Path);
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html").AllowAnonymous();

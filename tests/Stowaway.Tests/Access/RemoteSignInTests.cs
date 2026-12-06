@@ -300,6 +300,9 @@ public sealed class RemoteSignInTests(RemoteEnabledFactory factory) : IClassFixt
         // Nor silence the "key not saved" warning, or test guesses at a key.
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync($"/api/destinations/{Guid.NewGuid()}/recovery-key/confirm", null, _ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"/api/destinations/{Guid.NewGuid()}/recovery-key/check", new { key = "guess" }, _ct)).StatusCode);
+        // Nor install an update: it runs a downloaded program as SYSTEM. Seeing that one exists is fine.
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsync("/api/updates/install", null, _ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/updates", _ct)).StatusCode);
     }
 
     [Fact]

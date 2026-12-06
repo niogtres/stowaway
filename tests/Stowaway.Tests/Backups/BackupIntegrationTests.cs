@@ -101,6 +101,96 @@ public sealed class BackupIntegrationTests
         }
     }
 
+    /// <summary>
+    /// A bind mount of a single file (nginx.conf) and one of an empty folder: restic's snapshot:path takes only a
+    /// folder, and an empty restore prints a summary without counts. Both used to fail restores and drills.
+    /// </summary>
+    [Fact]
+    public async Task Restores_single_file_and_empty_folder_binds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var monitor = new DockerEngineMonitor(Options.Create(new DockerEngineOptions()), TimeProvider.System, NullLogger<DockerEngineMonitor>.Instance);
+        var status = await monitor.ProbeAsync(ct);
+        Assert.SkipUnless(status.Reachable && status.OsType == "linux", "Needs a Linux-container Docker engine");
+
+        var repoDir = Directory.CreateTempSubdirectory("Stowaway.Repo.").FullName;
+        var hostDir = Directory.CreateTempSubdirectory("Stowaway.Binds.").FullName;
+        var volume = $"stowaway-test-{Guid.NewGuid():N}";
+        using var client = new DockerClientBuilder().WithEndpoint(new Uri(status.Endpoint!)).Build();
+        try
+        {
+            var conf = Path.Combine(hostDir, "conf", "nginx.conf");
+            Directory.CreateDirectory(Path.GetDirectoryName(conf)!);
+            File.WriteAllText(conf, "events {}");
+            File.WriteAllText(Path.Combine(hostDir, "conf", "other.conf"), "not mounted");
+            var empty = Directory.CreateDirectory(Path.Combine(hostDir, "initdb")).FullName;
+
+            var protector = new DpapiSecretProtector();
+            var runner = new ResticRunner(monitor, Options.Create(new BackupOptions()), NullLogger<ResticRunner>.Instance);
+            var repository = new ResticRepository(runner, protector, NullLogger<ResticRepository>.Instance);
+            var destination = new Destination { Name = "test", Kind = DestinationKind.Local, Path = repoDir, ProtectedRepositoryPassword = protector.Protect("integration-test") };
+            await repository.InitAsync(destination, "integration-test", ct);
+
+            var app = new AppInfo
+            {
+                Id = "container:itest", Name = "itest", Kind = AppKind.Standalone, Protection = ProtectionStatus.Unprotected,
+                Containers =
+                [
+                    new ContainerInfo
+                    {
+                        Id = "none", Name = "itest", Image = "x", ImageId = "x", State = "exited", StatusText = "Exited",
+                        Mounts =
+                        [
+                            new MountInfo { Kind = MountKind.Bind, Source = conf, DisplaySource = conf, Destination = "/etc/nginx/nginx.conf", Included = true },
+                            new MountInfo { Kind = MountKind.Bind, Source = empty, DisplaySource = empty, Destination = "/docker-entrypoint-initdb.d", Included = true },
+                        ],
+                    },
+                ],
+            };
+            var plan = BackupPlanner.Plan(app, BackupStrategy.Live, Guid.NewGuid());
+            var snapshotId = (await repository.BackupAsync(destination, plan, new Dictionary<string, byte[]>(), "itest-host", _ => { }, _ => { }, ct)).SnapshotId;
+            var layout = BackupPlanner.Layout(app);
+            var file = layout.Single(s => s.Destination == "/etc/nginx/nginx.conf");
+            var folder = layout.Single(s => s.Destination == "/docker-entrypoint-initdb.d");
+
+            // How the catalog tells them apart: one listing of the sources' parent folders.
+            var nodes = await repository.ListManyAsync(destination, snapshotId, ["/data/itest/etc/nginx", "/data/itest"], ct);
+            Assert.Equal("file", nodes.Single(n => n.Path == file.SnapshotPath).Type);
+            Assert.Equal("dir", nodes.Single(n => n.Path == folder.SnapshotPath).Type);
+
+            // A drill: each into a scratch volume, verified.
+            await client.Volumes.CreateAsync(new VolumesCreateParameters { Name = volume, Labels = new Dictionary<string, string> { ["stowaway.test"] = "true" } }, ct);
+            var scratch = new RunnerMount("volume", volume, "/restore", false);
+            var one = await repository.RestoreAsync(destination, snapshotId, file.SnapshotPath, scratch, null, false, _ => { }, _ => { }, ct, verify: true, file: true);
+            Assert.Equal(1, one.FilesRestored);
+            var none = await repository.RestoreAsync(destination, snapshotId, folder.SnapshotPath, scratch, null, false, _ => { }, _ => { }, ct, verify: true);
+            Assert.Equal(0, none.FilesRestored);
+
+            // In place: the file goes back into its folder; the file next to it, which isn't in the snapshot, stays.
+            File.WriteAllText(conf, "changed");
+            var step = Assert.Single(Stowaway.Core.Restore.RestorePlanner.Plan(
+                new Stowaway.Core.Restore.RestoreRequest(Guid.Empty, snapshotId, [file.SnapshotPath], null, Stowaway.Core.Restore.RestoreTarget.InPlace, null, null),
+                [file with { IsFile = true }]));
+            await repository.RestoreAsync(destination, snapshotId, file.SnapshotPath, step.Mount, step.Include, step.DeleteExtra, _ => { }, _ => { }, ct, file: true);
+            Assert.Equal("events {}", File.ReadAllText(conf));
+            Assert.Equal("not mounted", File.ReadAllText(Path.Combine(hostDir, "conf", "other.conf")));
+        }
+        finally
+        {
+            try
+            {
+                await client.Volumes.RemoveAsync(volume, force: true, CancellationToken.None);
+            }
+            catch (DockerApiException)
+            {
+                // not created
+            }
+
+            DeleteRepository(repoDir);
+            Directory.Delete(hostDir, recursive: true);
+        }
+    }
+
     /// <summary>restic writes repository files read-only by design; clear that before deleting.</summary>
     private static void DeleteRepository(string dir)
     {

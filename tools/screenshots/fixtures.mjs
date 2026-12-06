@@ -254,11 +254,46 @@ export function inventory(scenario) {
   return { engineReachable: true, snapshot: { version: 42, capturedAt: ago(1), apps, volumes, totals: totals(apps, volumes) } }
 }
 
+// A made-up next release, offered only in the 'update' scenario (so the dialog doesn't open in the other shots).
+export function updates(scenario) {
+  const available =
+    scenario === 'update'
+      ? {
+          version: '0.14.0',
+          name: 'Stowaway v0.14.0',
+          notes: [
+            '### Added',
+            '',
+            '- **Update notices.** Stowaway tells you when a new version is out, shows what changed, and can install it for you.',
+            '- Restore drills report how long each app took to restore.',
+            '',
+            '### Fixed',
+            '',
+            '- Restores of single-file mounts (for example `nginx.conf`) failed with *not a directory*.',
+            '- Restore drills of an empty folder failed with an unrelated message.',
+          ].join('\n'),
+          url: 'https://github.com/niogtres/stowaway/releases',
+          publishedAt: ago(60 * 5),
+          msiUrl: 'https://github.com/niogtres/stowaway/releases',
+          msiSize: 86_700_000,
+        }
+      : null
+  return {
+    current: '0.13.0',
+    suggest: true,
+    checkedAt: ago(20),
+    error: null,
+    available,
+    canInstall: true,
+    install: { state: 'idle', percent: null, error: null, version: null },
+  }
+}
+
 export function system(scenario) {
   const windows = scenario === 'windows'
   return {
     product: 'Stowaway',
-    version: '0.12.0',
+    version: '0.13.0',
     machineName: machine,
     operatingSystem: 'Microsoft Windows 11 Pro 10.0.26100',
     runningAsService: true,

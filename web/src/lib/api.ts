@@ -613,6 +613,54 @@ export function useAccountActions() {
 
 export const restartService = () => request<void>('POST', '/api/system/restart')
 
+// ---- Updates -----------------------------------------------------------------
+
+export interface ReleaseInfo {
+  version: string
+  name: string
+  /** Markdown from the changelog. */
+  notes: string
+  url: string
+  publishedAt: string | null
+  msiUrl: string | null
+  msiSize: number | null
+}
+
+export type InstallState = 'idle' | 'downloading' | 'verifying' | 'installing' | 'failed'
+
+export interface UpdateStatus {
+  current: string
+  suggest: boolean
+  checkedAt: string | null
+  error: string | null
+  available: ReleaseInfo | null
+  canInstall: boolean
+  install: { state: InstallState; percent: number | null; error: string | null; version: string | null }
+}
+
+const updatesKey = ['updates'] as const
+export const installBusy = (s: UpdateStatus | undefined) => s?.install.state === 'downloading' || s?.install.state === 'verifying' || s?.install.state === 'installing'
+
+/** What the service last heard from GitHub (it checks at start and daily). Polled quickly while an update installs. */
+export function useUpdates() {
+  return useQuery({
+    queryKey: updatesKey,
+    queryFn: () => getJson<UpdateStatus>('/api/updates'),
+    refetchInterval: (query) => (installBusy(query.state.data) ? 1_500 : 10 * 60_000),
+    retry: false,
+  })
+}
+
+export function useUpdateActions() {
+  const queryClient = useQueryClient()
+  const set = (status: UpdateStatus) => queryClient.setQueryData(updatesKey, status)
+  return {
+    check: useMutation({ mutationFn: () => request<UpdateStatus>('POST', '/api/updates/check'), onSuccess: set }),
+    setSuggest: useMutation({ mutationFn: (suggest: boolean) => request<UpdateStatus>('PUT', '/api/updates/settings', { suggest }), onSuccess: set }),
+    install: useMutation({ mutationFn: () => request<UpdateStatus>('POST', '/api/updates/install'), onSuccess: set }),
+  }
+}
+
 // ---- Database logins for dumps ---------------------------------------------
 
 export interface DatabaseCredential {

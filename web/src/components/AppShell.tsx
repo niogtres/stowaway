@@ -2,6 +2,7 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { Activity, Boxes, CalendarClock, CircleHelp, HardDrive, History, LayoutDashboard, LifeBuoy, LogOut, Settings, type LucideIcon } from 'lucide-react'
 import logoMark from '@/assets/logo-mark.svg'
 import { ApiError, displayVersion, isAuthError, signOut, useAuthMode, useMe, useSystemInfo } from '@/lib/api'
+import { UpdatePrompt } from '@/components/Update'
 import { helpForPath } from '@/lib/help'
 import { useRealtime } from '@/lib/realtime'
 import { EngineStatusPill } from './EngineStatusPill'
@@ -57,6 +58,7 @@ export function AppShell() {
             <Link to="/about" className="text-[11px] text-muted transition hover:text-fg" title="About Stowaway">
               {data ? `v${displayVersion(data.version)}` : ' '}
             </Link>
+            <UpdatePrompt />
           </div>
         </div>
 

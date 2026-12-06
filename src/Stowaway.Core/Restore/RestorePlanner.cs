@@ -61,6 +61,16 @@ public static partial class RestorePlanner
             var source = selected[i];
             steps.Add(request.Target switch
             {
+                // A single file is restored into its folder (restic writes a folder's contents), and only that file.
+                RestoreTarget.InPlace when source.IsFile => new RestoreStep(
+                    source,
+                    new RunnerMount(source.Kind, ParentOf(source.Source), "/restore", false),
+                    $"back into {source.DisplaySource}",
+                    null,
+                    null,
+                    null,
+                    DeleteExtra: false),
+
                 RestoreTarget.InPlace => new RestoreStep(
                     source,
                     new RunnerMount(source.Kind, source.Source, "/restore", false),
@@ -112,6 +122,20 @@ public static partial class RestorePlanner
         var a = HostPaths.ToWindowsPath(mount.Source) ?? mount.Source;
         var b = HostPaths.ToWindowsPath(source.Source) ?? source.Source;
         return string.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The folder a bind-mounted file is in, in the engine's spelling (<c>D:\a\b.conf</c> or <c>/run/desktop/mnt/host/d/a/b.conf</c>).</summary>
+    internal static string ParentOf(string path)
+    {
+        var trimmed = path.TrimEnd('/', '\\');
+        var at = trimmed.LastIndexOfAny(['/', '\\']);
+        return at switch
+        {
+            < 0 => trimmed,
+            0 => trimmed[..1],
+            2 when trimmed[1] == ':' => trimmed[..3], // D:\file
+            _ => trimmed[..at],
+        };
     }
 
     /// <summary>"/config/app.db" style path inside a source; rejects traversal.</summary>
