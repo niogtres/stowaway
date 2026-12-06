@@ -4,6 +4,10 @@ All notable changes to Stowaway are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- **Update notices.** Stowaway checks GitHub for a newer release when it starts and once a day, and shows what's new: in the app, in the sidebar and from the tray icon. **Install now** downloads it, checks it against the release's checksum and installs it (on this computer). **Don't suggest future updates** turns the check off; **About → Updates** has **Check for updates** and the setting. The check sends nothing about this computer.
+
 ### Fixed
 
 - Restores and restore drills failed for a container's single-file mounts (for example `nginx.conf`) with *not a directory*. restic restores only folders out of a snapshot, so a file is now restored from its folder, and an in-place restore puts back just that file.

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react'
 import logoMark from '@/assets/logo-mark.svg'
 import { Button } from '@/components/forms'
 import { Card } from '@/components/ui'
+import { UpdatesCard } from '@/components/Update'
 import { displayVersion, useSystemInfo } from '@/lib/api'
 
 export const repositoryUrl = 'https://github.com/niogtres/stowaway'
@@ -41,6 +42,9 @@ export function About() {
           </p>
         </div>
       </Card>
+
+      {/* ?update=1: from the tray's "Update available". */}
+      <UpdatesCard openOnLoad={new URLSearchParams(window.location.search).has('update')} />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <LinkCard href={repositoryUrl} icon={<CodeXml className="size-4" />} title="Source code" text="github.com/niogtres/stowaway" />

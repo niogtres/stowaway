@@ -52,6 +52,7 @@ const shots = [
     clip: `document.querySelector('dialog[open]')`,
   },
   { name: 'notifications', path: '/settings', waitFor: 'Notifications' },
+  { name: 'update', scenario: 'update', path: '/', waitFor: 'is available', clip: `document.querySelector('dialog[open]')` },
 ]
 
 function browser() {

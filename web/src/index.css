@@ -112,6 +112,13 @@
   margin-top: 1.4em;
   scroll-margin-top: 1rem;
 }
+.help-prose h4 {
+  font-weight: 600;
+  margin-top: 1.2em;
+}
+.help-prose > :first-child {
+  margin-top: 0;
+}
 .help-prose a {
   color: var(--accent);
   text-underline-offset: 2px;
