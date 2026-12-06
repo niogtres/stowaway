@@ -4,6 +4,11 @@ All notable changes to Stowaway are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- Restores and restore drills failed for a container's single-file mounts (for example `nginx.conf`) with *not a directory*. restic restores only folders out of a snapshot, so a file is now restored from its folder, and an in-place restore puts back just that file.
+- Restore drills of an empty folder (for example an unused `initdb` folder) failed with an unrelated message (*rclone: Config file … not found*): restic reports an empty restore without any counts, and that wasn't recognized.
+
 ## [0.13.0] - 2026-11-29
 
 ### Added

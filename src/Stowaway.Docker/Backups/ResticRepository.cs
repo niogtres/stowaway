@@ -82,6 +82,14 @@ public sealed class ResticRepository(ResticRunner runner, ISecretProtector secre
         return ResticOutputParser.ParseLs(result.StdOut, path);
     }
 
+    /// <summary>The folders and their direct children, in one run.</summary>
+    public async Task<IReadOnlyList<ResticNode>> ListManyAsync(Destination destination, string snapshotId, IReadOnlyList<string> folders, CancellationToken ct)
+    {
+        var result = await RunAsync(destination, null, ["ls", "--json", "--no-lock", snapshotId, .. folders], [], new Dictionary<string, byte[]>(), null, "browse", ct);
+        EnsureSuccess(result);
+        return ResticOutputParser.ParseLs(result.StdOut, string.Empty);
+    }
+
     /// <summary>Reads a (small, text) file from a snapshot, e.g. the stored <c>app.json</c>.</summary>
     public async Task<string> ReadTextAsync(Destination destination, string snapshotId, string path, CancellationToken ct)
     {
@@ -94,6 +102,8 @@ public sealed class ResticRepository(ResticRunner runner, ISecretProtector secre
     /// Restores <paramref name="snapshotPath"/> of a snapshot into <paramref name="target"/> (mounted at /restore).
     /// <paramref name="include"/> limits it to one file or folder (relative to <paramref name="snapshotPath"/>);
     /// <paramref name="deleteExtra"/> removes files that aren't in the snapshot, for an exact in-place restore.
+    /// A single file (<paramref name="file"/>) is restored from its parent folder, as <c>/restore/&lt;name&gt;</c>:
+    /// restic's <c>snapshot:path</c> only takes a folder.
     /// </summary>
     public async Task<ResticRestoreSummary> RestoreAsync(
         Destination destination,
@@ -105,8 +115,17 @@ public sealed class ResticRepository(ResticRunner runner, ISecretProtector secre
         Action<ResticStatus> onProgress,
         Action<string> onLog,
         CancellationToken ct,
-        bool verify = false)
+        bool verify = false,
+        bool file = false)
     {
+        if (file)
+        {
+            var slash = snapshotPath.LastIndexOf('/');
+            include = snapshotPath[slash..];
+            snapshotPath = slash == 0 ? "/" : snapshotPath[..slash];
+            deleteExtra = false; // the folder holds other sources too
+        }
+
         var args = new List<string> { "restore", $"{snapshotId}:{snapshotPath}", "--target", "/restore", "--json" };
         if (verify)
         {

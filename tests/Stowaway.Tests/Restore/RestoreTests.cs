@@ -25,6 +25,22 @@ public sealed class RestorePlannerTests
     }
 
     [Fact]
+    public void A_single_file_goes_back_into_its_folder_without_deleting()
+    {
+        var conf = new SnapshotSource("/data/web/etc/nginx/nginx.conf", "bind", "/run/desktop/mnt/host/d/site/nginx/nginx.conf", @"D:\site\nginx\nginx.conf", "web", "/etc/nginx/nginx.conf", 1, IsFile: true);
+        var step = Assert.Single(RestorePlanner.Plan(Request(RestoreTarget.InPlace, null, conf), [conf]));
+        Assert.Equal(new RunnerMount("bind", "/run/desktop/mnt/host/d/site/nginx", "/restore", false), step.Mount);
+        Assert.False(step.DeleteExtra); // other files in that folder aren't part of the source
+    }
+
+    [Theory]
+    [InlineData(@"D:\site\nginx\nginx.conf", @"D:\site\nginx")]
+    [InlineData(@"D:\nginx.conf", @"D:\")]
+    [InlineData("/run/desktop/mnt/host/d/site/nginx.conf", "/run/desktop/mnt/host/d/site")]
+    [InlineData("/nginx.conf", "/")]
+    public void Parent_folders_keep_the_engine_spelling(string path, string parent) => Assert.Equal(parent, RestorePlanner.ParentOf(path));
+
+    [Fact]
     public void Single_paths_never_delete_and_are_normalized()
     {
         var step = Assert.Single(RestorePlanner.Plan(Request(RestoreTarget.InPlace, @"config\app.db", Db), Layout));
@@ -145,6 +161,18 @@ public sealed class RestoreParsingTests
 
         // A backup summary still parses as a backup summary.
         Assert.IsType<ResticSummary>(ResticOutputParser.Parse("""{"message_type":"summary","files_new":1,"snapshot_id":"abc","total_files_processed":1}"""));
+    }
+
+    [Fact]
+    public void An_empty_restore_still_has_a_summary()
+    {
+        // restic 0.19 leaves zero counts out: this is restoring an empty folder.
+        var summary = Assert.IsType<ResticRestoreSummary>(ResticOutputParser.Parse("""{"message_type":"summary"}"""));
+        Assert.Equal((0L, 0L), (summary.FilesRestored, summary.BytesRestored));
+
+        // A dry-run backup has no snapshot id, but its timing says what it is.
+        Assert.IsType<ResticSummary>(ResticOutputParser.Parse(
+            """{"message_type":"summary","backup_start":"2026-12-06T09:26:02Z","backup_end":"2026-12-06T09:26:03Z","total_duration":0.6,"dry_run":true}"""));
     }
 
     [Fact]

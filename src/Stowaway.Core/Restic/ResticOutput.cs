@@ -108,7 +108,9 @@ public static class ResticOutputParser
                     Lng(root, "files_done") + Lng(root, "files_restored"),
                     Lng(root, "total_bytes"),
                     Lng(root, "bytes_done") + Lng(root, "bytes_restored")),
-                "summary" when !root.TryGetProperty("snapshot_id", out _) && root.TryGetProperty("total_files", out _) => new ResticRestoreSummary(
+                // restic leaves zero counts out: restoring an empty folder prints just {"message_type":"summary"}.
+                // A backup summary always has its timing (and a snapshot id unless it's a dry run).
+                "summary" when !root.TryGetProperty("snapshot_id", out _) && !root.TryGetProperty("total_duration", out _) && !root.TryGetProperty("backup_start", out _) => new ResticRestoreSummary(
                     Lng(root, "total_files"), Lng(root, "files_restored"), Lng(root, "files_deleted"), Lng(root, "total_bytes"), Lng(root, "bytes_restored")),
                 "summary" => new ResticSummary(
                     Str(root, "snapshot_id") ?? string.Empty,

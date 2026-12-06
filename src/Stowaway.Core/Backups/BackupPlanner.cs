@@ -12,6 +12,7 @@ public sealed record RunnerMount(string Type, string Source, string Target, bool
 /// <param name="SnapshotPath">Path in the snapshot, e.g. <c>/data/blog-db/var/lib/mysql</c>.</param>
 /// <param name="Kind">"volume" or "bind".</param>
 /// <param name="Source">Volume name, or the bind source as the engine reported it.</param>
+/// <param name="IsFile">A bind mount of a single file (e.g. <c>nginx.conf</c>); restic restores those from their parent folder.</param>
 public sealed record SnapshotSource(
     string SnapshotPath,
     string Kind,
@@ -19,7 +20,8 @@ public sealed record SnapshotSource(
     string DisplaySource,
     string ContainerName,
     string Destination,
-    long? SizeBytes);
+    long? SizeBytes,
+    bool IsFile = false);
 
 /// <summary>What one backup run does: mounts, tags and stop/start order. Pure data, built by <see cref="BackupPlanner"/>.</summary>
 public sealed record RunnerPlan(

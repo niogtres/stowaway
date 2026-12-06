@@ -530,9 +530,9 @@ public sealed class BackupService(
                 {
                     Directory.CreateDirectory(folder);
                 }
-                else if (request.Target == RestoreTarget.InPlace && step.Source.Kind == "bind" && HostPaths.ToWindowsPath(step.Source.Source) is { } original)
+                else if (request.Target == RestoreTarget.InPlace && step.Mount.Type == "bind" && HostPaths.ToWindowsPath(step.Mount.Source) is { } original)
                 {
-                    Directory.CreateDirectory(original); // the folder may have been deleted
+                    Directory.CreateDirectory(original); // the folder (for a single file: its folder) may have been deleted
                 }
             }
 
@@ -561,7 +561,7 @@ public sealed class BackupService(
                 var phase = $"restoring {step.Source.ContainerName}";
                 var summary = await repository.RestoreAsync(destination, request.SnapshotId, step.Source.SnapshotPath, step.Mount, step.Include, step.DeleteExtra,
                     status => Report(run.Id, phase, status.PercentDone * 100, status.BytesDone, status.TotalBytes, status.FilesDone, status.TotalFiles),
-                    log.Add, ct);
+                    log.Add, ct, file: step.Source.IsFile);
                 files += summary.FilesRestored;
                 bytes += summary.BytesRestored;
                 log.Add(string.Create(CultureInfo.InvariantCulture,

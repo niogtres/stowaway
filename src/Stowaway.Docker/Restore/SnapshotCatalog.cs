@@ -57,7 +57,7 @@ public sealed class SnapshotCatalog(IDestinationStore destinations, DestinationS
         var paths = await PathsAsync(destinationId, snapshotId, ct);
         var json = await repository.ReadTextAsync(destination, snapshotId, $"{BackupPlanner.MetadataDirOf(paths)}/app.json", ct);
         var app = JsonSerializer.Deserialize<AppInfo>(json, MetadataJson) ?? throw new RestoreValidationException("This snapshot has no app description.");
-        var sources = BackupPlanner.Layout(app).ToList();
+        var sources = await MarkFilesAsync(destination, snapshotId, BackupPlanner.Layout(app), ct);
         var dumps = BackupPlanner.DumpsDirOf(paths);
         var top = await repository.ListAsync(destination, snapshotId, BackupPlanner.DataRootOf(paths), ct);
         if (top.Any(n => n.Path == dumps))
@@ -71,6 +71,28 @@ public sealed class SnapshotCatalog(IDestinationStore destinations, DestinationS
         var contents = new SnapshotContents(app, sources);
         _contents[key] = contents;
         return contents;
+    }
+
+    /// <summary>
+    /// Marks bind mounts of single files (<c>nginx.conf</c>), which restores and drills handle differently. Their parent
+    /// folders in a snapshot hold only the mounted sources, so listing them is cheap: one restic run for all of them.
+    /// </summary>
+    private async Task<List<SnapshotSource>> MarkFilesAsync(Destination destination, string snapshotId, IReadOnlyList<SnapshotSource> sources, CancellationToken ct)
+    {
+        var parents = sources.Where(s => s.Kind == "bind")
+            .Select(s => s.SnapshotPath[..Math.Max(1, s.SnapshotPath.LastIndexOf('/'))])
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (parents.Count == 0)
+        {
+            return [.. sources];
+        }
+
+        var files = (await repository.ListManyAsync(destination, snapshotId, parents, ct))
+            .Where(n => n.Type != "dir")
+            .Select(n => n.Path)
+            .ToHashSet(StringComparer.Ordinal);
+        return sources.Select(s => s.Kind == "bind" && files.Contains(s.SnapshotPath) ? s with { IsFile = true } : s).ToList();
     }
 
     /// <summary>"compose files and container settings", plus what app profiles add (e.g. a restore script).</summary>
