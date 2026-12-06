@@ -1,6 +1,6 @@
 # Stowaway — Design
 
-Status: **v0.13: M0–M7 implemented** (Linux and Windows-container engines), plus built-in database and destination providers (decision 9). Decisions are in §10. Sections 3–8 describe the system as built; the per-milestone notes in §9 have the details. · Updated: 2026-11-29
+Status: **v0.14: M0–M7 implemented** (Linux and Windows-container engines), plus built-in database and destination providers (decision 9). Decisions are in §10. Sections 3–8 describe the system as built; the per-milestone notes in §9 have the details. · Updated: 2026-12-06
 
 ## 1. Goal
 

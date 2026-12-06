@@ -4,6 +4,8 @@ All notable changes to Stowaway are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+
 ### Added
 
 - **Update notices.** Stowaway checks GitHub for a newer release when it starts and once a day, and shows what's new: in the app, in the sidebar and from the tray icon. **Install now** downloads it, checks it against the release's checksum and installs it (on this computer). **Don't suggest future updates** turns the check off; **About → Updates** has **Check for updates** and the setting. The check sends nothing about this computer. Setup asks too (*Periodically check for updates*): ticked on a first install, and an update keeps what you chose.
@@ -142,7 +144,8 @@ Since the internal 0.7.x builds:
 - Dialogs with fields closed when clicking outside them, losing what was typed.
 - A database dump could hang the backup when Docker didn't pass on the end of the dump stream, and could fail with "No such exec instance" when Docker removed a finished command before its exit code was read.
 
-[Unreleased]: https://github.com/niogtres/stowaway/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/niogtres/stowaway/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/niogtres/stowaway/releases/tag/v0.14.0
 [0.13.0]: https://github.com/niogtres/stowaway/releases/tag/v0.13.0
 [0.12.0]: https://github.com/niogtres/stowaway/releases/tag/v0.12.0
 [0.11.1]: https://github.com/niogtres/stowaway/releases/tag/v0.11.1
