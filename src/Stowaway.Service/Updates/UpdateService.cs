@@ -8,7 +8,10 @@ using Stowaway.Service.Hosting;
 
 namespace Stowaway.Service.Updates;
 
-/// <summary>Saved in <c>updates.json</c> in the data directory.</summary>
+/// <summary>
+/// Whether to check for updates. The installed service keeps it in <c>HKLM\Software\Stowaway\CheckForUpdates</c>,
+/// where setup reads it (and shows it on its Updates page) and writes it; elsewhere in <c>updates.json</c> in the data directory.
+/// </summary>
 public sealed record UpdateSettings(bool Suggest = true);
 
 /// <summary>A release on GitHub, as far as Stowaway needs it.</summary>
@@ -33,12 +36,16 @@ public sealed record InstallProgress(InstallState State, int? Percent = null, st
 /// against the release's SHA-256 file, and hands it to Windows Installer, which stops, replaces and restarts the service.
 /// The check sends nothing but a plain request for the latest release.
 /// </summary>
-public sealed partial class UpdateService(AppPaths paths, TimeProvider time, ILogger<UpdateService> logger, bool installed, HttpMessageHandler? handler = null)
+/// <param name="settingsKey">The HKLM key that holds the setting (the installed service), or null for a file.</param>
+public sealed partial class UpdateService(AppPaths paths, TimeProvider time, ILogger<UpdateService> logger, bool installed, HttpMessageHandler? handler = null,
+    string? settingsKey = null)
     : BackgroundService
 {
     public const string Repository = "niogtres/stowaway";
     public static readonly TimeSpan Interval = TimeSpan.FromHours(24);
     private const string FileName = "updates.json";
+    public const string SettingsKey = @"Software\Stowaway";
+    private const string SettingsValue = "CheckForUpdates";
     private static readonly string DownloadPrefix = $"https://github.com/{Repository}/releases/download/";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -77,9 +84,17 @@ public sealed partial class UpdateService(AppPaths paths, TimeProvider time, ILo
     {
         lock (_gate)
         {
-            var path = Path.Combine(paths.Root, FileName);
-            Directory.CreateDirectory(paths.Root);
-            File.WriteAllText(path, JsonSerializer.Serialize(settings, Json));
+            if (settingsKey is not null)
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(settingsKey);
+                key.SetValue(SettingsValue, settings.Suggest ? "1" : "0", Microsoft.Win32.RegistryValueKind.String);
+            }
+            else
+            {
+                Directory.CreateDirectory(paths.Root);
+                File.WriteAllText(Path.Combine(paths.Root, FileName), JsonSerializer.Serialize(settings, Json));
+            }
+
             _settings = settings;
         }
     }
@@ -254,10 +269,16 @@ public sealed partial class UpdateService(AppPaths paths, TimeProvider time, ILo
     {
         try
         {
+            if (settingsKey is not null)
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(settingsKey);
+                return new UpdateSettings(Suggest: key?.GetValue(SettingsValue) as string != "0"); // on unless turned off
+            }
+
             var path = Path.Combine(paths.Root, FileName);
             return File.Exists(path) ? JsonSerializer.Deserialize<UpdateSettings>(File.ReadAllText(path), Json) ?? new UpdateSettings() : new UpdateSettings();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return new UpdateSettings();
         }

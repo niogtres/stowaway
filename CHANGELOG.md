@@ -6,7 +6,7 @@ All notable changes to Stowaway are listed here. The format follows [Keep a Chan
 
 ### Added
 
-- **Update notices.** Stowaway checks GitHub for a newer release when it starts and once a day, and shows what's new: in the app, in the sidebar and from the tray icon. **Install now** downloads it, checks it against the release's checksum and installs it (on this computer). **Don't suggest future updates** turns the check off; **About → Updates** has **Check for updates** and the setting. The check sends nothing about this computer.
+- **Update notices.** Stowaway checks GitHub for a newer release when it starts and once a day, and shows what's new: in the app, in the sidebar and from the tray icon. **Install now** downloads it, checks it against the release's checksum and installs it (on this computer). **Don't suggest future updates** turns the check off; **About → Updates** has **Check for updates** and the setting. The check sends nothing about this computer. Setup asks too (*Periodically check for updates*): ticked on a first install, and an update keeps what you chose.
 
 ### Fixed
 

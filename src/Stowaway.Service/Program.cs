@@ -172,7 +172,8 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Ad
 builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddHostedService<EventsBroadcaster>();
 // Update check: on its own only for the installed service (never in development or tests), and only while wanted.
-builder.Services.AddSingleton(sp => new UpdateService(paths, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<UpdateService>>(), isService));
+builder.Services.AddSingleton(sp => new UpdateService(paths, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<UpdateService>>(), isService,
+    settingsKey: isService ? UpdateService.SettingsKey : null)); // the installed service shares the setting with setup
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateService>());
 
 var app = builder.Build();

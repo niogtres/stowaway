@@ -29,6 +29,28 @@
     <UI>
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="99" Condition="NOT Installed" />
       <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" />
+      <!-- Install folder -> Updates -> Ready (the later NewDialog wins over the stock one to VerifyReadyDlg). -->
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="UpdatesDlg" Order="99" Condition="WIXUI_INSTALLDIR_VALID=&quot;1&quot;" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="UpdatesDlg" Order="99" Condition="NOT Installed" />
+
+      <Dialog Id="UpdatesDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="InstallDirDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Updates" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Choose whether Stowaway tells you about new versions." />
+        <Control Id="UpdatesCheckBox" Type="CheckBox" X="20" Y="60" Width="330" Height="17" Property="CHECKFORUPDATES" CheckBoxValue="1" Text="Periodically check for updates" />
+        <Control Id="Explanation" Type="Text" X="37" Y="82" Width="313" Height="70" NoPrefix="yes" Text="Once a day, Stowaway asks GitHub whether a newer version has been released, and shows you what's new so you can install it. It sends nothing about this computer.&#13;&#10;&#13;&#10;You can change this later in Stowaway, under About > Updates." />
+      </Dialog>
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenUi"
                Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="StartTray" Condition="NOT Installed" />
@@ -48,6 +70,19 @@
       <ProgressText Action="UninstallCleanup" Message="Removing Stowaway's certificate and event log source" />
       <ProgressText Action="InstallFinalize" Message="Finishing" />
     </UI>
+
+    <!-- Update checks (DESIGN decision 10). The service keeps the setting in HKLM\Software\Stowaway\CheckForUpdates
+         ("1" or "0"), and so does setup: a first install starts with it on, an update shows (and keeps) what it was.
+         Silent installs, including the app's own Install now, skip the page and keep the setting as well. -->
+    <Property Id="SAVEDCHECKFORUPDATES" Secure="yes">
+      <RegistrySearch Id="SavedCheckForUpdates" Root="HKLM" Key="Software\Stowaway" Name="CheckForUpdates" Type="raw" />
+    </Property>
+    <Property Id="CHECKFORUPDATES" Secure="yes" />
+    <!-- "first": in the wizard's sequence, or in the install itself when there's no wizard; never over the choice made. -->
+    <SetProperty Id="CHECKFORUPDATES" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT SAVEDCHECKFORUPDATES OR SAVEDCHECKFORUPDATES = &quot;1&quot;" />
+    <SetProperty Id="CHECKFORUPDATESVALUE" Action="SetCheckForUpdatesOn" Value="1" Before="WriteRegistryValues" Sequence="execute" Condition="CHECKFORUPDATES" />
+    <SetProperty Id="CHECKFORUPDATESVALUE" Action="SetCheckForUpdatesOff" Value="0" Before="WriteRegistryValues" Sequence="execute" Condition="NOT CHECKFORUPDATES" />
 
     <!-- Finish page: offer to open the UI (the service is already started by ServiceControl). -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Stowaway in your browser" />
@@ -70,6 +105,7 @@
       <ComponentGroupRef Id="ServiceComponents" />
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="TrayAutostart" />
+      <ComponentRef Id="UpdateCheckSetting" />
     </Feature>
 
     <!-- On uninstall (not upgrade): remove the certificate the service trusted and its event source. -->
@@ -116,6 +152,12 @@
     <Component Id="TrayAutostart" Directory="INSTALLFOLDER">
       <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="StowawayTray"
                      Type="string" Value="&quot;[INSTALLFOLDER]Stowaway.Service.exe&quot; --tray" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="UpdateCheckSetting" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKLM" Key="Software\Stowaway" Name="CheckForUpdates" Type="string" Value="[CHECKFORUPDATESVALUE]" KeyPath="yes" />
     </Component>
   </Fragment>
 
